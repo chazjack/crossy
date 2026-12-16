@@ -1,8 +1,8 @@
-"""The puzzle library: fetch each puzzle once, keep about a month of history, warn on failures.
+"""The puzzle library: fetch each puzzle once, keep about three months of history, warn on failures.
 
     lib = Library()                      # data folder from crossy.store.default_root()
     lib.refresh()                        # check enabled series for new puzzles (skips if checked recently)
-    lib.recent()                         # summaries, newest first, last 31 days
+    lib.recent()                         # summaries, newest first, last 92 days
     lib.older("guardian-quick", page=3)  # further back, one listing page at a time
     lib.get("guardian-quick-17648")      # full puzzle data (fetched and saved if new)
     lib.sheet(["guardian-quick-17648", "guardian-quick-cryptic-138"], answers=False)
@@ -21,8 +21,8 @@ from .sources import FetchError, NotFound
 from .sources.base import now_iso
 from .store import Store, is_persistent
 
-HISTORY_DAYS = 31
-MAX_PAGES = 6                 # listing pages read per refresh, at most
+HISTORY_DAYS = 92             # about three months
+MAX_PAGES = 8                 # listing pages read per refresh, at most (20 puzzles each)
 STALE_AFTER = 30 * 60         # seconds before a series is checked again
 RETRY_AFTER_ERROR = 5 * 60
 BLOG_RECHECK = 3 * 3600       # seconds before looking again for a Fifteensquared post not found yet
@@ -144,7 +144,7 @@ class Library:
         return age < (RETRY_AFTER_ERROR if idx.get("error") else self.stale_after)
 
     def refresh(self, keys=None, force=False):
-        """Check series for new puzzles and fetch the ones not saved yet (about a month back)."""
+        """Check series for new puzzles and fetch the ones not saved yet (about three months back)."""
         for key in keys or self.enabled:
             src = self.source(key)
             with self._locks[key]:

@@ -92,7 +92,7 @@ class GuardianTests(unittest.TestCase):
                     "guardian-everyman", "guardian-speedy"):
             self.assertIn(key, sources.ALL)
         self.assertEqual(sources.enabled_keys(), ["guardian-quick", "guardian-quick-cryptic", "guardian-quiptic",
-                                                  "guardian-cryptic", "guardian-prize"])
+                                                  "guardian-cryptic", "guardian-prize", "guardian-weekend"])
         src, n = sources.split_id("guardian-quick-cryptic-138")
         self.assertEqual((src.key, n), ("guardian-quick-cryptic", 138))
 
@@ -135,6 +135,19 @@ class GuardianTests(unittest.TestCase):
                  "https://www.theguardian.com/crosswords/series/quick-cryptic": listing}
         self.assertEqual(self.src(pages).list_page(1), [17648, 17647])
         self.assertEqual(self.src(pages, "quick-cryptic").list_page(1), [138])
+
+    def test_weekend_crossword(self):
+        """Listed at /crosswords/series/weekend-crossword; each puzzle is fetched from the path it's linked under."""
+        listing = ('<a href="/crosswords/weekend/831">x</a><a href="/crosswords/weekend-crossword/830">x</a>'
+                   '<a href="/crosswords/quick/17648">x</a>')
+        reg = sources.ALL["guardian-weekend"]
+        s = GuardianSource(reg.slug, reg.name, reg.schedule, reg.kind, series=reg.series, aliases=reg.aliases,
+                           http_get=FakeHTTP({"https://www.theguardian.com/crosswords/series/weekend-crossword": listing}))
+        self.assertEqual(s.list_page(1), [831, 830])
+        self.assertEqual(s.puzzle_url(831), "https://www.theguardian.com/crosswords/weekend/831")
+        self.assertEqual(s.puzzle_url(830), "https://www.theguardian.com/crosswords/weekend-crossword/830")
+        self.assertEqual(s.puzzle_id(831), "guardian-weekend-831")
+        self.assertEqual(reg.kind, "quick")                    # general knowledge, not cryptic
 
     def test_listing_past_the_end_is_empty(self):
         self.assertEqual(self.src({}).list_page(9), [])

@@ -8,7 +8,7 @@ and the latest Quick Cryptic, the same pair the website offers first.
 Usage
   python3 crossword_sheet.py                   # default pair, saves a PDF
   python3 crossword_sheet.py --answers         # ...with an answers page (when published)
-  python3 crossword_sheet.py --list            # puzzles from the last month, with their ids
+  python3 crossword_sheet.py --list            # puzzles from the last three months, with their ids
   python3 crossword_sheet.py --puzzle guardian-quiptic-1409 --puzzle guardian-quick-17648
   python3 crossword_sheet.py --print           # ...and send it to the default printer
   python3 crossword_sheet.py --print --printer "HP_OfficeJet"
@@ -102,7 +102,7 @@ def main():
     ap.add_argument("--puzzle", action="append", metavar="ID",
                     help="puzzle id such as guardian-quick-17648 (repeat for more; default: the default pair)")
     ap.add_argument("--answers", action="store_true", help="add an answers page, for puzzles with published answers")
-    ap.add_argument("--list", action="store_true", help="list the last month of puzzles and exit")
+    ap.add_argument("--list", action="store_true", help="list the last three months of puzzles and exit")
     ap.add_argument("--from-json", nargs="+", metavar="FILE", help="use saved puzzle data")
     ap.add_argument("--out", default=os.path.expanduser("~/Crosswords"), help="folder for the PDFs")
     ap.add_argument("--data", help="folder for saved puzzles (default: CROSSY_DATA_DIR or ~/.crossy)")

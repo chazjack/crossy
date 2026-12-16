@@ -15,7 +15,7 @@ TODAY = dt.date(2026, 11, 27)
 
 def make_library(root, **kw):
     sources = {
-        "guardian-quick": daily_series("guardian-quick", "Guardian Quick crossword", 17648, TODAY, 45),
+        "guardian-quick": daily_series("guardian-quick", "Guardian Quick crossword", 17648, TODAY, 120),
         "guardian-quick-cryptic": daily_series("guardian-quick-cryptic", "Guardian Quick Cryptic", 138,
                                                TODAY - dt.timedelta(days=6), 25, every=7, kind="cryptic"),
         "guardian-quiptic": daily_series("guardian-quiptic", "Guardian Quiptic", 1409,
@@ -36,20 +36,20 @@ class LibraryTests(unittest.TestCase):
         self.env.stop()
         self.tmp.cleanup()
 
-    def test_refresh_keeps_about_a_month(self):
+    def test_refresh_keeps_about_three_months(self):
         lib, src = make_library(self.root)
         lib.refresh()
         recent = lib.recent()
         quick = [s for s in recent if s["source"] == "guardian-quick"]
-        self.assertEqual(len(quick), 32)                  # today and the 31 days before
+        self.assertEqual(len(quick), 93)                  # today and the 92 days before
         self.assertEqual(quick[0]["number"], 17648)
         self.assertEqual(quick[0]["date_label"], "Fri 27 Nov")
         qc = [s for s in recent if s["source"] == "guardian-quick-cryptic"]
-        self.assertEqual([s["number"] for s in qc], [138, 137, 136, 135])     # 134 is 34 days old
-        # it read a second listing page for the daily series, and stopped once past a month
-        self.assertEqual(src["guardian-quick"].listings, [1, 2])
-        self.assertLessEqual(len(src["guardian-quick"].fetches), 32 + lib.workers)   # one batch past the month at most
-        self.assertLessEqual(len(src["guardian-quick-cryptic"].fetches), 8)
+        self.assertEqual([s["number"] for s in qc], list(range(138, 125, -1)))   # 125 is 97 days old
+        # it read listing pages for the daily series until it was past three months, then stopped
+        self.assertEqual(src["guardian-quick"].listings, [1, 2, 3, 4, 5])
+        self.assertLessEqual(len(src["guardian-quick"].fetches), 93 + lib.workers)   # one batch past at most
+        self.assertLessEqual(len(src["guardian-quick-cryptic"].fetches), 17)
 
     def test_each_puzzle_is_fetched_once(self):
         lib, src = make_library(self.root)
@@ -77,7 +77,7 @@ class LibraryTests(unittest.TestCase):
         lib, src = make_library(self.root)
         lib.refresh()
         lib.refresh()
-        self.assertEqual(src["guardian-quick"].listings, [1, 2])
+        self.assertEqual(src["guardian-quick"].listings, [1, 2, 3, 4, 5])
 
     def test_new_puzzle_is_picked_up(self):
         lib, src = make_library(self.root)
@@ -172,9 +172,10 @@ class LibraryTests(unittest.TestCase):
 
     def test_older_pages(self):
         lib, src = make_library(self.root)
-        items = lib.older("guardian-quick", 3)
-        self.assertEqual([s["number"] for s in items][:2], [17608, 17607])
-        self.assertEqual(len(items), 5)           # 45 puzzles: page 3 holds the last 5
+        items = lib.older("guardian-quick", 6)
+        self.assertEqual([s["number"] for s in items][:2], [17548, 17547])
+        self.assertEqual(len(items), 20)          # 120 puzzles: page 6 holds the last 20
+        self.assertEqual(lib.older("guardian-quick", 7), [])
 
     def test_downloads_are_remembered(self):
         lib, src = make_library(self.root)

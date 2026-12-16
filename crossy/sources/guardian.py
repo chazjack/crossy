@@ -85,9 +85,16 @@ def normalise(raw, source):
 class GuardianSource(Source):
     publication = "The Guardian"
 
-    def __init__(self, slug, name, schedule, kind, http_get=http_get):
+    def __init__(self, slug, name, schedule, kind, http_get=http_get, series=None, aliases=()):
+        """slug: the puzzle pages' path (/crosswords/<slug>/<number>), which names the series key.
+        series: the listing page's slug, when it differs (the Weekend crossword is listed at
+        /crosswords/series/weekend-crossword). aliases: other puzzle paths the listing may link to;
+        a puzzle seen under one is then fetched from there."""
         super().__init__(http_get)
         self.slug = slug
+        self.series = series or slug
+        self.aliases = tuple(aliases)
+        self._paths = {}                          # number -> alias path it was listed under
         self.key = f"guardian-{slug}"
         self.name = name
         self.schedule = schedule
@@ -95,10 +102,10 @@ class GuardianSource(Source):
         self.short = slug
 
     def puzzle_url(self, number):
-        return f"{BASE}/crosswords/{self.slug}/{int(number)}"
+        return f"{BASE}/crosswords/{self._paths.get(int(number), self.slug)}/{int(number)}"
 
     def list_page(self, page=1):
-        url = f"{BASE}/crosswords/series/{self.slug}" + (f"?page={page}" if page > 1 else "")
+        url = f"{BASE}/crosswords/series/{self.series}" + (f"?page={page}" if page > 1 else "")
         try:
             text = self.http_get(url)
         except FetchError as e:
@@ -106,7 +113,12 @@ class GuardianSource(Source):
                 return []
             raise
         # "/crosswords/quick/123" doesn't match "/crosswords/quick-cryptic/123", so series stay apart
-        nums = {int(n) for n in re.findall(rf"/crosswords/{re.escape(self.slug)}/(\d+)\b", text)}
+        paths = "|".join(re.escape(p) for p in (self.slug,) + self.aliases)
+        nums = set()
+        for path, n in re.findall(rf"/crosswords/({paths})/(\d+)\b", text):
+            nums.add(int(n))
+            if path != self.slug:
+                self._paths[int(n)] = path
         if page == 1 and not nums:
             raise FetchError(f"no {self.name} puzzles on the Guardian's series page "
                              "(the page layout may have changed)")

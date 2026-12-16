@@ -18,6 +18,9 @@ def _guardian():
         GuardianSource("quiptic", "Guardian Quiptic", "Mondays", "cryptic"),
         GuardianSource("cryptic", "Guardian Cryptic", "Monday to Friday", "cryptic"),
         GuardianSource("prize", "Guardian Prize", "Saturdays", "cryptic"),
+        # General knowledge, not cryptic. Listed at /crosswords/series/weekend-crossword.
+        GuardianSource("weekend", "Guardian Weekend crossword", "Saturdays", "quick",
+                       series="weekend-crossword", aliases=("weekend-crossword",)),
         GuardianSource("everyman", "Guardian Everyman", "Sundays (until April 2025)", "cryptic"),
         GuardianSource("speedy", "Guardian Speedy", "Sundays (until April 2025)", "quick"),
     ]
@@ -26,9 +29,9 @@ def _guardian():
 ALL = {s.key: s for s in _guardian()}
 
 # Everyman and Speedy are registered but not listed: the Guardian stopped publishing them in
-# April 2025, so their newest puzzles are older than the month the page shows.
+# April 2025, so their newest puzzles are older than the three months the page shows.
 DEFAULT_ENABLED = ["guardian-quick", "guardian-quick-cryptic", "guardian-quiptic", "guardian-cryptic",
-                   "guardian-prize"]
+                   "guardian-prize", "guardian-weekend"]
 
 
 def enabled_keys():
