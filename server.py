@@ -129,6 +129,12 @@ STYLE = """
          line-height:1.2; text-align:left; }
   .menu button:hover, .menu button:focus-visible { background:var(--tagbg); outline:none; }
   .menu button[aria-selected=true] { color:var(--accent); font-weight:700; }
+  .menu .opt { display:flex; align-items:center; gap:.6rem; }
+  .menu .tick { flex:none; width:1.1rem; height:1.1rem; border:1.5px solid var(--rule); border-radius:.3rem;
+         display:inline-flex; align-items:center; justify-content:center; }
+  .menu .tick svg { visibility:hidden; }
+  .menu button[aria-selected=true] .tick { background:var(--accent); border-color:var(--accent); color:var(--paper); }
+  .menu button[aria-selected=true] .tick svg { visibility:visible; }
   .menu .count { opacity:.6; font-size:.85rem; font-weight:500; }
   .showmore { display:block; width:100%; margin-top:.9rem; height:2.75rem; padding:0 1rem; border-radius:.55rem; border:0;
          background:var(--tagbg); color:var(--accent); font-weight:600; }
@@ -297,11 +303,11 @@ PAGE = """<!doctype html>
   const type = document.getElementById('type'), menu = document.getElementById('menu');
   const showMore = document.getElementById('showmore');
   const rows = [...document.querySelectorAll('#puzzles > li')];
-  let filter = 'all', shown = PAGE_SIZE;
+  let filter = new Set(), shown = PAGE_SIZE;   // empty means all crosswords
   function paint() {{
     let n = 0;
     rows.forEach(li => {{
-      const match = filter === 'all' || li.dataset.source === filter;
+      const match = !filter.size || filter.has(li.dataset.source);
       if (match) n++;
       li.hidden = !match || n > shown;
     }});
@@ -313,11 +319,22 @@ PAGE = """<!doctype html>
     const open = () => {{ menu.hidden = false; type.setAttribute('aria-expanded', 'true');
                          (opts.find(o => o.getAttribute('aria-selected') === 'true') || opts[0]).focus(); }};
     type.addEventListener('click', () => menu.hidden ? open() : close());
+    // "All crosswords" clears the choice; each type ticks on or off, and the menu stays open to tick more
+    const types = opts.filter(o => o.dataset.value !== 'all');
     opts.forEach(o => o.addEventListener('click', () => {{
-      filter = o.dataset.value; shown = PAGE_SIZE;
-      opts.forEach(x => x.setAttribute('aria-selected', String(x === o)));
-      document.getElementById('typelabel').textContent = o.dataset.label;
-      close(true); paint();
+      const v = o.dataset.value;
+      if (v === 'all') filter.clear();
+      else if (filter.has(v)) filter.delete(v);
+      else filter.add(v);
+      if (filter.size === types.length) filter.clear();       // every type ticked is the same as all
+      shown = PAGE_SIZE;
+      opts.forEach(x => x.setAttribute('aria-selected',
+        String(x.dataset.value === 'all' ? !filter.size : filter.has(x.dataset.value))));
+      const picked = types.filter(x => filter.has(x.dataset.value));
+      document.getElementById('typelabel').textContent = !picked.length ? 'All crosswords'
+        : picked.length === 1 ? picked[0].dataset.label : `${{picked[0].dataset.label}} +${{picked.length - 1}}`;
+      if (v === 'all') close(true);
+      paint();
     }}));
     menu.addEventListener('keydown', e => {{
       const i = opts.indexOf(document.activeElement);
@@ -516,14 +533,18 @@ def _listing(lib, items, failed, defaults, order, single=None, page=None):
             counts[s["source"]] = counts.get(s["source"], 0) + 1
         def option(value, label, count=None, selected=False):
             n = f'<span class="count">{count}</span>' if count is not None else ""
+            tick = ('<span class="tick"><svg width="12" height="12" viewBox="0 0 12 12" '
+                    'fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
+                    '<path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>')
             return (f'<button type="button" role="option" data-value="{_esc(value)}" data-label="{_esc(label)}" '
-                    f'aria-selected="{"true" if selected else "false"}"><span>{_esc(label)}</span>{n}</button>')
+                    f'aria-selected="{"true" if selected else "false"}"><span class="opt">{tick}'
+                    f'<span>{_esc(label)}</span></span>{n}</button>')
         opts = option("all", "All crosswords", selected=True) + "".join(
             option(k, lib.source(k).name, counts.get(k, 0)) for k in lib.enabled)
         head = ('<div class="listhead"><div class="picker">'
                 '<button type="button" id="type" aria-haspopup="listbox" aria-expanded="false" '
                 'aria-label="Which crosswords to show"><span id="typelabel">All crosswords</span></button>'
-                f'<div class="menu" id="menu" role="listbox" hidden>{opts}</div></div></div>')
+                f'<div class="menu" id="menu" role="listbox" aria-multiselectable="true" hidden>{opts}</div></div></div>')
         more = '<button type="button" id="showmore" class="showmore" hidden>Show more</button>'
     return f'{head}<ul id="puzzles">{body}</ul>{more}'
 
