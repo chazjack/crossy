@@ -319,7 +319,7 @@ class Library:
     # ------------------------------------------------------------ sheets
     def sheet(self, ids, answers=False):
         """(pdf_bytes, filename, notes) for the puzzles, sorted by type (the sources' order),
-        then by date within a type.
+        then newest first within a type.
         Raises FetchError/KeyError naming the puzzle that couldn't be fetched."""
         ids = list(ids)
         # Fetch and look up answers for several puzzles at once; results keep the order given,
