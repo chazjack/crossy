@@ -185,3 +185,20 @@ class TextTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrintOrderTests(unittest.TestCase):
+    def test_by_type_then_date(self):
+        ps = [make_puzzle("guardian-quiptic", 9, date="2026-12-07"),
+              make_puzzle("guardian-quick", 2, date="2026-12-09"),
+              make_puzzle("guardian-cryptic", 5, date="2026-12-01"),
+              make_puzzle("guardian-quick", 1, date="2026-12-08"),
+              make_puzzle("guardian-quiptic", 8, date="2026-11-30")]
+        types = ["guardian-quick", "guardian-quick-cryptic", "guardian-quiptic", "guardian-cryptic"]
+        self.assertEqual([(p["source"], p["number"]) for p in pdf.print_order(ps, types)],
+                         [("guardian-quick", 1), ("guardian-quick", 2), ("guardian-quiptic", 8),
+                          ("guardian-quiptic", 9), ("guardian-cryptic", 5)])
+
+    def test_unknown_types_go_last(self):
+        ps = [make_puzzle("other", 1), make_puzzle("guardian-quick", 2)]
+        self.assertEqual([p["number"] for p in pdf.print_order(ps, ["guardian-quick"])], [2, 1])

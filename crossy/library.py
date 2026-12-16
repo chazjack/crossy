@@ -318,13 +318,15 @@ class Library:
 
     # ------------------------------------------------------------ sheets
     def sheet(self, ids, answers=False):
-        """(pdf_bytes, filename, notes) for the puzzles, in the order given.
+        """(pdf_bytes, filename, notes) for the puzzles, sorted by type (the sources' order),
+        then by date within a type.
         Raises FetchError/KeyError naming the puzzle that couldn't be fetched."""
         ids = list(ids)
         # Fetch and look up answers for several puzzles at once; results keep the order given,
         # and the first failure (in that order) is raised as before.
         with ThreadPoolExecutor(max_workers=max(1, min(SHEET_WORKERS, len(ids)))) as ex:
             puzzles = list(ex.map(lambda pid: self.get(pid, explain=answers), ids))
+        puzzles = pdfmod.print_order(puzzles, list(self.sources))
         notes = []
         if answers:
             missing = [p["title"] for p in puzzles if not pdfmod.has_answers(p)]
