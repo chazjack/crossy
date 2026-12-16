@@ -72,6 +72,8 @@ class ServerTests(unittest.TestCase):
         # one list, newest first, with a dropdown to pick the type
         self.assertIn('data-value="all" data-label="All crosswords"', page)
         self.assertIn('data-value="guardian-quiptic" data-label="Guardian Quiptic"', page)
+        self.assertIn('role="listbox" aria-multiselectable="true"', page)   # tick several types at once
+        self.assertIn("filter = new Set()", page)
         order = [page.index(f'value="{i}"') for i in
                  ("guardian-quick-17648", "guardian-quick-17647", "guardian-quiptic-1409", "guardian-quick-cryptic-138")]
         self.assertEqual(order, sorted(order))
