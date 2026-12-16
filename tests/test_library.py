@@ -1,6 +1,7 @@
 import datetime as dt
 import os
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -114,6 +115,21 @@ class LibraryTests(unittest.TestCase):
         _, name, notes = lib.sheet(["guardian-quick-17648", "guardian-quiptic-1410"], answers=True)
         self.assertEqual(notes, ["Answers aren't published yet for Guardian Quiptic No 1,410."])
         self.assertTrue(name.endswith("_answers.pdf"))
+
+    def test_sheet_with_answers_looks_puzzles_up_at_once(self):
+        # Each lookup waits until three are running together; one at a time, it would time out.
+        started = threading.Barrier(3, timeout=5)
+
+        class SlowBlog:
+            def find(self, puz):
+                started.wait()
+                return None
+
+        lib, src = make_library(self.root, blog=SlowBlog())
+        ids = ["guardian-quiptic-1409", "guardian-quiptic-1408", "guardian-quick-cryptic-138"]
+        _, name, notes = lib.sheet(ids, answers=True)
+        self.assertEqual(name, "crossy_quiptic1409_quiptic1408_quick-cryptic138_answers.pdf")
+        self.assertFalse(started.broken)
 
     def test_answers_are_fetched_again_once_due(self):
         lib, src = make_library(self.root)

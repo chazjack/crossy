@@ -27,6 +27,7 @@ STALE_AFTER = 30 * 60         # seconds before a series is checked again
 RETRY_AFTER_ERROR = 5 * 60
 BLOG_RECHECK = 3 * 3600       # seconds before looking again for a Fifteensquared post not found yet
 BLOG_GIVE_UP_DAYS = 60        # stop looking for a post this long after the puzzle came out
+SHEET_WORKERS = 4             # puzzles looked up at once when making a sheet (kind to the sites)
 
 
 def _parse_time(s):
@@ -92,7 +93,9 @@ class Library:
     # ------------------------------------------------------------ fetching
     def _fetch_and_save(self, src, number):
         """Fetch one puzzle, save its data and its own PDF, record it in the index."""
-        puz = src.fetch(number)
+        return self._save_fetched(src, number, src.fetch(number))
+
+    def _save_fetched(self, src, number, puz):
         old = self.store.read_puzzle(src.key, number) or {}
         if old.get("blog"):                       # keep a Fifteensquared write-up we already have
             blogmod.apply(puz, old["blog"], old["blog"].get("clues") or {})
@@ -241,17 +244,18 @@ class Library:
         if not self._blog_due(puz):
             return puz
         src = self.source(puz["source"])
+        # Look it up without holding the series lock, so several puzzles can be looked up at once.
+        puz["blog_checked_at"] = now_iso()
+        puz.pop("blog_error", None)
+        try:
+            post = self.blog.find(puz)
+            if post:
+                blogmod.apply(puz, post, blogmod.parse(post.pop("html", ""), puz))
+        except FetchError as e:
+            puz["blog_error"] = str(e)
+        except Exception as e:                    # a strange post mustn't break the sheet
+            puz["blog_error"] = f"{type(e).__name__}: {e}"
         with self._locks[src.key]:
-            puz["blog_checked_at"] = now_iso()
-            puz.pop("blog_error", None)
-            try:
-                post = self.blog.find(puz)
-                if post:
-                    blogmod.apply(puz, post, blogmod.parse(post.pop("html", ""), puz))
-            except FetchError as e:
-                puz["blog_error"] = str(e)
-            except Exception as e:                # a strange post mustn't break the sheet
-                puz["blog_error"] = f"{type(e).__name__}: {e}"
             self.store.write_puzzle(puz)
             idx = self._index(src.key)
             if str(puz["number"]) in idx["puzzles"]:
@@ -260,28 +264,31 @@ class Library:
         return puz
 
     def _get(self, pid):
+        # The series lock covers reading and saving; the fetch itself happens outside it, so a
+        # sheet can fetch several puzzles from the same series at once.
         src, number = self.split_id(pid)
         with self._locks[src.key]:
             puz = self.store.read_puzzle(src.key, number)
-            if puz and not puz.get("solution_available") and puz.get("solution_date") \
-                    and puz["solution_date"] <= self.today().isoformat():
-                try:
-                    puz = self._fetch_and_save(src, number)
-                    self._save_index(src.key)
-                except FetchError:
-                    pass                          # keep the copy we have
+        if puz and not (not puz.get("solution_available") and puz.get("solution_date")
+                        and puz["solution_date"] <= self.today().isoformat()):
+            return puz
+        try:
+            fresh = src.fetch(number)
+        except NotFound:
             if puz:
                 return puz
-            try:
-                puz = self._fetch_and_save(src, number)
-            except NotFound:
-                raise
-            except FetchError as e:
+            raise
+        except FetchError as e:
+            if puz:
+                return puz                        # keep the copy we have
+            with self._locks[src.key]:
                 self._index(src.key)["failed"][str(number)] = {"error": str(e), "at": now_iso()}
                 self._save_index(src.key)
-                raise
+            raise
+        with self._locks[src.key]:
+            puz = self._save_fetched(src, number, fresh)
             self._save_index(src.key)
-            return puz
+        return puz
 
     def puzzle_pdf(self, pid):
         """The single-puzzle PDF saved when the puzzle was fetched (rebuilt if missing)."""
@@ -313,7 +320,11 @@ class Library:
     def sheet(self, ids, answers=False):
         """(pdf_bytes, filename, notes) for the puzzles, in the order given.
         Raises FetchError/KeyError naming the puzzle that couldn't be fetched."""
-        puzzles = [self.get(pid, explain=answers) for pid in ids]
+        ids = list(ids)
+        # Fetch and look up answers for several puzzles at once; results keep the order given,
+        # and the first failure (in that order) is raised as before.
+        with ThreadPoolExecutor(max_workers=max(1, min(SHEET_WORKERS, len(ids)))) as ex:
+            puzzles = list(ex.map(lambda pid: self.get(pid, explain=answers), ids))
         notes = []
         if answers:
             missing = [p["title"] for p in puzzles if not pdfmod.has_answers(p)]
