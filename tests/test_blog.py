@@ -385,6 +385,15 @@ class PdfTests(unittest.TestCase):
         self.assertEqual([(k, [p["number"] for p in (w if k == "halves" else [w])]) for k, w in layout],
                          [("halves", [1, 3]), ("full", [1409]), ("halves", [5])])
 
+    def test_answers_stay_grouped_by_type(self):
+        a = make_puzzle("guardian-quick", 1, 13, 13, clue_words=3)
+        b = self.explained_puzzle()                               # a Quiptic
+        c = make_puzzle("guardian-quiptic", 3, 13, 13, clue_words=3)
+        # the Quick's half page isn't filled with the Quiptic after the Quiptic's full page
+        layout = pdf.answer_pages([a, b, c])
+        self.assertEqual([(k, [p["number"] for p in (w if k == "halves" else [w])]) for k, w in layout],
+                         [("halves", [1]), ("full", [1409]), ("halves", [3])])
+
     def test_half_page_answers_have_nothing_on_the_right(self):
         plain = make_puzzle("guardian-quiptic", 7, 13, 13, setter="Setter", clue_words=3)
         _, pages = record([plain], answers=True)

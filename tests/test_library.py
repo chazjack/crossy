@@ -104,7 +104,8 @@ class LibraryTests(unittest.TestCase):
         lib.refresh()
         data, name, notes = lib.sheet(["guardian-quick-17640", "guardian-quiptic-1409", "guardian-quick-17648"])
         self.assertTrue(data.startswith(b"%PDF"))
-        self.assertEqual(name, "crossy_quick17640_quiptic1409_quick17648.pdf")
+        # sorted by type (Quick before Quiptic), then by date within a type
+        self.assertEqual(name, "crossy_quick17640_quick17648_quiptic1409.pdf")
         self.assertEqual(notes, [])
 
     def test_sheet_with_answers_notes_unpublished_ones(self):
@@ -128,7 +129,7 @@ class LibraryTests(unittest.TestCase):
         lib, src = make_library(self.root, blog=SlowBlog())
         ids = ["guardian-quiptic-1409", "guardian-quiptic-1408", "guardian-quick-cryptic-138"]
         _, name, notes = lib.sheet(ids, answers=True)
-        self.assertEqual(name, "crossy_quiptic1409_quiptic1408_quick-cryptic138_answers.pdf")
+        self.assertEqual(name, "crossy_quick-cryptic138_quiptic1408_quiptic1409_answers.pdf")
         self.assertFalse(started.broken)
 
     def test_answers_are_fetched_again_once_due(self):

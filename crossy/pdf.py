@@ -7,7 +7,9 @@ for the puzzles whose answers are published. Puzzles without answers are left of
 A puzzle with a Fifteensquared write-up (puz["blog"], see crossy/blog.py) gets a full page
 instead: the filled grid and every clue with its answer and the blogger's explanation.
 Answers always start on a new page after the puzzles and follow the puzzles' order, except
-that two half-page answer sets share a page across a full page, to save paper.
+that two half-page answer sets of the same type share a page across a full page, to save paper.
+print_order() sorts a selection by type (Quick, Quick Cryptic, ...), then by date within a type,
+so puzzles and answers both come out grouped by type.
 """
 from __future__ import annotations
 
@@ -448,18 +450,34 @@ def draw_explained(c, puz):
         c.showPage()
 
 
+def print_order(puzzles, types):
+    """The puzzles sorted by type, in the order of types (source keys), then oldest first within
+    a type. Types not in the list go last, in the order they first appear."""
+    rank = {k: i for i, k in enumerate(types)}
+    for p in puzzles:
+        rank.setdefault(p.get("source"), len(rank))
+    return sorted(puzzles, key=lambda p: (rank[p.get("source")], p.get("date") or "",
+                                          p.get("number") or 0))
+
+
 def answer_pages(puzzles):
     """How the answers are laid out, in the crosswords' order: a list of pages, each
     ("full", puzzle) for a Fifteensquared write-up (its own page or pages) or ("halves", [p, p])
     for two half-page answer sets. A half page left open before a full page is filled by the
-    next half-page answers after it, to save paper."""
-    pages, open_half = [], None
+    next half-page answers after it, to save paper, but only if they're the same type, so the
+    answers stay grouped by type."""
+    pages, open_half, skipped = [], None, False
     for p in puzzles:
         if not has_answers(p):
             continue
         if explained(p):
             pages.append(("full", p))
-        elif open_half is not None:
+            skipped = open_half is not None
+            continue
+        if skipped and open_half[1][0].get("source") != p.get("source"):
+            open_half = None             # don't pull another type's answers back past a full page
+        skipped = False
+        if open_half is not None:
             open_half[1].append(p)
             open_half = None
         else:
