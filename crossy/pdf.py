@@ -8,7 +8,7 @@ A puzzle with a Fifteensquared write-up (puz["blog"], see crossy/blog.py) gets a
 instead: the filled grid and every clue with its answer and the blogger's explanation.
 Answers always start on a new page after the puzzles and follow the puzzles' order, except
 that two half-page answer sets of the same type share a page across a full page, to save paper.
-print_order() sorts a selection by type (Quick, Quick Cryptic, ...), then by date within a type,
+print_order() sorts a selection by type (Quick, Quick Cryptic, ...), then newest first within a type,
 so puzzles and answers both come out grouped by type.
 """
 from __future__ import annotations
@@ -451,13 +451,13 @@ def draw_explained(c, puz):
 
 
 def print_order(puzzles, types):
-    """The puzzles sorted by type, in the order of types (source keys), then oldest first within
+    """The puzzles sorted by type, in the order of types (source keys), then newest first within
     a type. Types not in the list go last, in the order they first appear."""
     rank = {k: i for i, k in enumerate(types)}
     for p in puzzles:
         rank.setdefault(p.get("source"), len(rank))
-    return sorted(puzzles, key=lambda p: (rank[p.get("source")], p.get("date") or "",
-                                          p.get("number") or 0))
+    newest = sorted(puzzles, key=lambda p: (p.get("date") or "", p.get("number") or 0), reverse=True)
+    return sorted(newest, key=lambda p: rank[p.get("source")])     # stable: newest first within a type
 
 
 def answer_pages(puzzles):
