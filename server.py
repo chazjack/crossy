@@ -3,7 +3,7 @@
 A small private web page (and JSON API) for the crossword library.
 
 Pages
-  GET /                         puzzles from the last month, ticked ones go into one PDF
+  GET /                         puzzles from the last three months, ticked ones go into one PDF
   GET /?source=<key>&page=<n>   further back in one series (n = listing page, 2 and up)
   GET /sheet.pdf                the default pair; or ?p=<id>&p=<id>... for any selection,
                                 &answers=1 for an answers page, &view=1 to open it in the browser
@@ -14,7 +14,7 @@ Pages
 
 JSON API (for the website redesign)
   GET /api/puzzles              {"default": [...], "puzzles": [...], "sources": [...], "warnings": [...]}
-                                ?days=31, ?source=<key>; ?source=<key>&page=<n> for older listing pages
+                                ?days=92, ?source=<key>; ?source=<key>&page=<n> for older listing pages
   GET /api/default              the default selection, with summaries
   GET /api/sources              the series being followed and their status
   GET /api/puzzles/<id>         one puzzle's data (answers only with ?answers=1, once published)
@@ -509,7 +509,7 @@ def _listing(lib, items, failed, defaults, order, single=None, page=None):
         src = lib.source(single)
         head = f'<h2 class="listhead">{_esc(src.name)}, further back</h2>'
         more = (f'<a class="more" href="/?source={_esc(single)}&amp;page={page + 1}">Older</a> · '
-                '<a class="more" href="/">Back to this month</a>')
+                '<a class="more" href="/">Back to the last three months</a>')
     else:
         counts = {}
         for s in items:
